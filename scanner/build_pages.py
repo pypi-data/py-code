@@ -3,7 +3,7 @@
 Usage: python3 scanner/build_pages.py dist/api
 
 Reads the project shards and tops.json that build_index.py wrote, and adds:
-  api/mod/<crc32(module) % IDX_SHARDS>.json  {module: {"n": importers, "p": [[project, key, downloads, version], ...], "o": bool}}
+  api/mod/<crc32(module) % MOD_SHARDS>.json  {module: {"n": importers, "p": [[project, key, downloads, version], ...], "o": bool}}
       projects that import the top-level module (any name under it), and the PyPI projects that
       install it, most downloaded first; "o" is true when the first one's project page covers the module's users
   api/pages.json  which pages are indexable, for the site's robots tags, sitemaps and hub:
@@ -21,12 +21,14 @@ from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(__file__))
-from build_index import IDX_SHARDS, REMOVED_STDLIB, STDLIB, crc, dump, norm
+from build_index import REMOVED_STDLIB, STDLIB, crc, dump, norm
 
 # Indexable pages. Raise these once Search Console shows most of them indexed; below the current cut
 # most modules are imported by a few dozen packages, so go up in steps.
 MODULES = 2000
 PROJECTS = 5000
+# Fewer shards than idx/: Cloudflare Pages takes at most 20,000 files per deploy.
+MOD_SHARDS = 512
 
 
 def build(api):
@@ -50,12 +52,15 @@ def build(api):
     shards = defaultdict(dict)
     for m in set(prov) | set(importers):
         rows = sorted(prov.get(m, {}).values(), key=lambda d: (-d["downloads"], d["key"]))
-        shards[f"{crc(m) % IDX_SHARDS:03x}"][m] = {"n": importers.get(m, 0),
+        shards[f"{crc(m) % MOD_SHARDS:03x}"][m] = {"n": importers.get(m, 0),
                                                    "p": [[d["name"], d["key"], d["downloads"], d["version"]] for d in rows],
                                                    # the top provider's project page lists this module's users
                                                    "o": bool(rows) and rows[0].get("primary_module") == m}
     for shard, obj in shards.items():
         dump(Path(api, "mod", f"{shard}.json"), obj)
+    with open(os.path.join(api, "manifest.json")) as f:
+        manifest = json.load(f)
+    dump(Path(api, "manifest.json"), {**manifest, "mod_shards": MOD_SHARDS})
 
     # A module page is indexable when its most downloaded provider owns the module: it is named after
     # it, or has it as its primary module and few others ship it. That leaves out names many packages ship by mistake
