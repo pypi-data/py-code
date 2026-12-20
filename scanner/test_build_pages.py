@@ -24,7 +24,9 @@ with tempfile.TemporaryDirectory() as api:
     mod = lambda m: json.load(open(f"{api}/mod/{zlib.crc32(m.encode()) % 4096:03x}.json"))[m]["p"]
     assert [r[0] for r in mod("ujson")] == ["ujson", "pybricks"]  # compiled-only wheel counts as provider
     assert [r[0] for r in mod("docx")] == ["python-docx", "docx"]
-    assert json.load(open(f"{api}/mod/{zlib.crc32(b'distutils') % 4096:03x}.json"))["distutils"] == {"n": 300, "p": []}
+    full = lambda m: json.load(open(f"{api}/mod/{zlib.crc32(m.encode()) % 4096:03x}.json"))[m]
+    assert full("docx")["o"] and not full("ujson")["o"]  # ujson's project page has no primary module
+    assert json.load(open(f"{api}/mod/{zlib.crc32(b'distutils') % 4096:03x}.json"))["distutils"] == {"n": 300, "p": [], "o": False}
     assert [s[0] for s in pages["shared"]] == ["docx", "ujson"] and pages["shared"][0][3] == "docx"
     assert pages["projects"][0] == ["python-docx", 5_000_000]
 print("ok")

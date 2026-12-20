@@ -3,9 +3,9 @@
 Usage: python3 scanner/build_pages.py dist/api
 
 Reads the project shards and tops.json that build_index.py wrote, and adds:
-  api/mod/<crc32(module) % IDX_SHARDS>.json  {module: {"n": importers, "p": [[project, key, downloads, version], ...]}}
+  api/mod/<crc32(module) % IDX_SHARDS>.json  {module: {"n": importers, "p": [[project, key, downloads, version], ...], "o": bool}}
       projects that import the top-level module (any name under it), and the PyPI projects that
-      install it, most downloaded first
+      install it, most downloaded first; "o" is true when the first one's project page covers the module's users
   api/pages.json  which pages are indexable, for the site's robots tags, sitemaps and hub:
       modules: [[module, importers, n_providers], ...]  top MODULES by importing projects
       projects: [[key, downloads], ...]                  top PROJECTS by downloads
@@ -23,8 +23,10 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(__file__))
 from build_index import IDX_SHARDS, REMOVED_STDLIB, STDLIB, crc, dump, norm
 
-MODULES = 2000   # indexable module pages
-PROJECTS = 5000  # indexable project pages
+# Indexable pages, rolled out in stages: raise these once Search Console shows most of them indexed
+# (next step 2,000 and 5,000).
+MODULES = 500
+PROJECTS = 1000
 
 
 def build(api):
@@ -49,7 +51,9 @@ def build(api):
     for m in set(prov) | set(importers):
         rows = sorted(prov.get(m, {}).values(), key=lambda d: (-d["downloads"], d["key"]))
         shards[f"{crc(m) % IDX_SHARDS:03x}"][m] = {"n": importers.get(m, 0),
-                                                   "p": [[d["name"], d["key"], d["downloads"], d["version"]] for d in rows]}
+                                                   "p": [[d["name"], d["key"], d["downloads"], d["version"]] for d in rows],
+                                                   # the top provider's project page lists this module's users
+                                                   "o": bool(rows) and rows[0].get("primary_module") == m}
     for shard, obj in shards.items():
         dump(Path(api, "mod", f"{shard}.json"), obj)
 
