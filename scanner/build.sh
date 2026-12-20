@@ -47,5 +47,6 @@ step "build index"
 $PY scanner/build_index.py data/projects dist/api --downloads data/downloads.tsv --since "$SINCE" > data/build-index.log 2>&1
 step "index: $(tail -1 data/build-index.log)"
 $PY scanner/build_nerd_stats.py dist/api > /dev/null
+step "$($PY scanner/build_pages.py dist/api)"
 cp scanner/data_headers dist/_headers
 step "done. Deploy with scanner/deploy_data.sh"
