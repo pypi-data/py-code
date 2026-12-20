@@ -23,10 +23,10 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(__file__))
 from build_index import IDX_SHARDS, REMOVED_STDLIB, STDLIB, crc, dump, norm
 
-# Indexable pages, rolled out in stages: raise these once Search Console shows most of them indexed
-# (next step 2,000 and 5,000).
-MODULES = 500
-PROJECTS = 1000
+# Indexable pages. Raise these once Search Console shows most of them indexed; below the current cut
+# most modules are imported by a few dozen packages, so go up in steps.
+MODULES = 2000
+PROJECTS = 5000
 
 
 def build(api):
